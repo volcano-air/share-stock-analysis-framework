@@ -1,0 +1,11 @@
+akshare>=1.20.0
+yfinance>=1.0.0
+baostock>=0.9.4
+edgartools>=6.5.0
+pandas>=2.2.0
+numpy>=1.26.0
+scipy>=1.11.0
+plotly>=5.20.0
+matplotlib>=3.8.0
+openpyxl>=3.1.0
+requests>=2.31.0

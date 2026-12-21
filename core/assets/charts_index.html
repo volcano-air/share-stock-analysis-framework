@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>股票与市场研究图表导航</title>
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --panel: #FFFFFF;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --text: #1E293B;
+      --muted: #64748B;
+      --accent: #3565A8;
+      --accent-soft: #EEF4FC;
+      --tr-bg: #E6F4F1;
+      --tr-text: #1F7A6E;
+      --pr-bg: #FEF2F2;
+      --pr-text: #B84A42;
+      --val-bg: #EEF4FC;
+      --val-text: #3565A8;
+      --neutral-bg: #F1F5F9;
+      --neutral-text: #475569;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; overflow: hidden;
+      font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+      color: var(--text); background: var(--bg);
+    }
+    .app { display: flex; height: 100vh; width: 100vw; }
+    .sidebar {
+      width: 360px; min-width: 320px; max-width: 440px; height: 100%;
+      background: var(--panel); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; flex-shrink: 0;
+      transition: width 0.18s ease, min-width 0.18s ease;
+    }
+    .sidebar.collapsed { width: 0; min-width: 0; overflow: hidden; border-right: 0; }
+    .side-head {
+      padding: 16px 16px 12px; border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .title-row h1 { margin: 0; font-size: 18px; font-weight: 700; color: var(--text); }
+    .stats { font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .search-wrap { margin-top: 10px; position: relative; }
+    .search-input {
+      width: 100%; padding: 8px 30px 8px 11px; border: 1px solid var(--border-strong);
+      border-radius: 6px; font-size: 13.5px; color: var(--text); background: #FFFFFF;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(53,101,168,0.12); }
+    .clear-btn {
+      position: absolute; right: 7px; top: 50%; transform: translateY(-50%);
+      border: 0; background: transparent; color: var(--muted); cursor: pointer;
+      font-size: 15px; display: none; padding: 2px 4px;
+    }
+    .cats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .cat-btn {
+      border: 1px solid var(--border); background: var(--neutral-bg); color: var(--neutral-text);
+      padding: 4px 10px; border-radius: 999px; font-size: 12.5px; cursor: pointer;
+    }
+    .cat-btn.active {
+      background: var(--accent); border-color: var(--accent); color: #FFFFFF; font-weight: 600;
+    }
+    .actions-row {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 8px; font-size: 12px; color: var(--muted);
+    }
+    .link-btn {
+      border: 0; background: transparent; color: var(--accent); cursor: pointer;
+      padding: 2px 4px; font-size: 12px;
+    }
+    .link-btn:hover { text-decoration: underline; }
+    .nav-list {
+      flex: 1; overflow-y: auto; padding: 10px 12px 24px;
+      scrollbar-width: thin;
+    }
+    .cat-section { margin-bottom: 14px; }
+    .cat-label {
+      font-size: 11.5px; font-weight: 700; color: var(--muted);
+      letter-spacing: 0.4px; padding: 4px 4px 6px;
+    }
+    .subject-card {
+      border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px;
+      background: #FFFFFF; overflow: hidden;
+    }
+    .subject-header {
+      width: 100%; border: 0; background: #FFFFFF; padding: 10px 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      cursor: pointer; text-align: left;
+    }
+    .subject-header:hover { background: #F8FAFC; }
+    .subject-card.has-active { border-color: var(--accent); }
+    .subject-title { font-size: 14px; font-weight: 600; color: var(--text); line-height: 1.35; }
+    .subject-code { font-size: 12px; color: var(--muted); font-weight: 400; margin-left: 4px; }
+    .subject-meta { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .count-pill {
+      font-size: 11.5px; color: var(--muted); background: var(--neutral-bg);
+      padding: 1px 7px; border-radius: 999px;
+    }
+    .chev { font-size: 11px; color: var(--muted); transition: transform 0.15s; }
+    .subject-card.open .chev { transform: rotate(90deg); }
+    .subject-body {
+      display: none; border-top: 1px solid var(--border);
+      padding: 6px 8px 8px; background: #FCFDFE;
+    }
+    .subject-card.open .subject-body { display: block; }
+    .group-title {
+      font-size: 11px; color: var(--muted); font-weight: 600;
+      padding: 5px 6px 3px;
+    }
+    .chart-btn {
+      width: 100%; border: 0; background: transparent; border-radius: 6px;
+      padding: 6px 8px; text-align: left; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 13px; color: var(--text); line-height: 1.35;
+    }
+    .chart-btn:hover { background: var(--neutral-bg); }
+    .chart-btn.active {
+      background: var(--accent-soft); color: var(--accent); font-weight: 600;
+    }
+    .badge {
+      font-size: 11px; padding: 1px 6px; border-radius: 4px; flex-shrink: 0; font-weight: 500;
+    }
+    .badge-tr { background: var(--tr-bg); color: var(--tr-text); }
+    .badge-pr { background: var(--pr-bg); color: var(--pr-text); }
+    .badge-val { background: var(--val-bg); color: var(--val-text); }
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100%; background: #FFFFFF; }
+    .topbar {
+      height: 44px; flex-shrink: 0; border-bottom: 1px solid var(--border);
+      background: #FFFFFF; padding: 0 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .toggle-btn {
+      border: 1px solid var(--border-strong); background: #FFFFFF; color: var(--text);
+      border-radius: 6px; padding: 4px 9px; font-size: 14px; cursor: pointer;
+    }
+    .toggle-btn:hover { background: var(--neutral-bg); }
+    .crumb {
+      font-size: 13.5px; color: var(--text); white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    .crumb b { font-weight: 600; }
+    .crumb .sep { color: var(--muted); margin: 0 6px; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .date-tag { font-size: 12px; color: var(--muted); }
+    .open-ext {
+      text-decoration: none; font-size: 12.5px; color: var(--accent);
+      border: 1px solid var(--border-strong); border-radius: 6px; padding: 4px 10px;
+      background: #FFFFFF;
+    }
+    .open-ext:hover { background: var(--accent-soft); border-color: var(--accent); }
+    iframe { width: 100%; flex: 1; border: 0; background: #FFFFFF; }
+    .empty-msg { padding: 28px 12px; text-align: center; color: var(--muted); font-size: 13.5px; }
+    @media (max-width: 820px) {
+      .sidebar { position: fixed; z-index: 20; left: 0; top: 0; bottom: 0; box-shadow: 4px 0 18px rgba(15,23,42,0.12); }
+      .sidebar.collapsed { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside id="sidebar" class="sidebar">
+      <div class="side-head">
+        <div class="title-row">
+          <h1>研究图表导航</h1>
+          <span id="statsLabel" class="stats"></span>
+        </div>
+        <div class="search-wrap">
+          <input id="searchInput" class="search-input" type="search" placeholder="搜索标的 / 代码 / PE / 全收益..." autocomplete="off">
+          <button id="clearSearch" class="clear-btn" title="清空">×</button>
+        </div>
+        <div id="catBar" class="cats"></div>
+        <div class="actions-row">
+          <span id="filterCount"></span>
+          <span>
+            <button id="expandAllBtn" class="link-btn">全部展开</button> ·
+            <button id="collapseAllBtn" class="link-btn">全部收起</button>
+          </span>
+        </div>
+      </div>
+      <div id="navList" class="nav-list"></div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="toggleSide" class="toggle-btn" title="收起/展开目录">☰ 目录</button>
+          <div id="crumb" class="crumb">请选择左侧图表</div>
+        </div>
+        <div class="topbar-right">
+          <span id="dateTag" class="date-tag"></span>
+          <a id="openExt" class="open-ext" href="#" target="_blank" rel="noopener">新标签页打开 ↗</a>
+        </div>
+      </header>
+      <iframe id="chartFrame" title="研究图表预览"></iframe>
+    </main>
+  </div>
+
+  <script>
+    const CATALOG = /*__CATALOG_DATA__*/[];
+    const STORAGE_KEY = 'share_stock_analysis_last_chart_v1';
+    const CAT_ORDER = ['全部', '市场温度计', '指数研究', '跨市场对比', 'A股指数对比', '个股研究'];
+    const GROUP_ORDER = ['市场总览', '估值分位', '收益与回撤', '盈利、成交额与资金'];
+
+    let activeCat = '全部';
+    let query = '';
+    let activePath = '';
+    const openSubjects = new Set();
+
+    const sidebar = document.getElementById('sidebar');
+    const navList = document.getElementById('navList');
+    const catBar = document.getElementById('catBar');
+    const searchInput = document.getElementById('searchInput');
+    const clearSearch = document.getElementById('clearSearch');
+    const statsLabel = document.getElementById('statsLabel');
+    const filterCount = document.getElementById('filterCount');
+    const chartFrame = document.getElementById('chartFrame');
+    const crumb = document.getElementById('crumb');
+    const dateTag = document.getElementById('dateTag');
+    const openExt = document.getElementById('openExt');
+
+    function esc(text) {
+      return String(text || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+
+    function allCharts() {
+      const list = [];
+      CATALOG.forEach(s => s.charts.forEach(c => list.push({ subject: s, chart: c })));
+      return list;
+    }
+
+    function selectChart(relPath) {
+      const hit = allCharts().find(x => x.chart.path === relPath);
+      if (!hit) return;
+      activePath = relPath;
+      openSubjects.add(hit.subject.id);
+      try { localStorage.setItem(STORAGE_KEY, relPath); } catch (_) {}
+      const chartUrl = relPath.split('/').map(encodeURIComponent).join('/');
+      chartFrame.src = chartUrl;
+      const codeStr = hit.subject.code ? ` (${hit.subject.code})` : '';
+      crumb.innerHTML = `<b>${esc(hit.subject.name)}${esc(codeStr)}</b><span class="sep">›</span>${esc(hit.chart.label)}`;
+      dateTag.textContent = hit.chart.date ? `更新: ${hit.chart.date}` : '';
+      openExt.href = chartUrl;
+      document.title = `${hit.subject.name} · ${hit.chart.label}`;
+      if (window.innerWidth <= 820) sidebar.classList.add('collapsed');
+      renderList();
+    }
+
+    function renderCats() {
+      const present = new Set(CATALOG.map(s => s.category));
+      const cats = CAT_ORDER.filter(c => c === '全部' || present.has(c));
+      catBar.innerHTML = '';
+      cats.forEach(cat => {
+        const btn = document.createElement('button');
+        btn.className = 'cat-btn' + (activeCat === cat ? ' active' : '');
+        btn.textContent = cat;
+        btn.onclick = () => { activeCat = cat; renderCats(); renderList(); };
+        catBar.appendChild(btn);
+      });
+    }
+
+    function matchesQuery(subject, chart, q) {
+      if (!q) return true;
+      const hay = `${subject.name} ${subject.code || ''} ${subject.category} ${chart.label} ${chart.badge || ''}`.toLowerCase();
+      return q.split(/\s+/).every(tok => hay.includes(tok));
+    }
+
+    function renderList() {
+      const q = query.trim().toLowerCase();
+      const byCat = {};
+      let visibleSubjects = 0;
+      let visibleCharts = 0;
+
+      CATALOG.forEach(sub => {
+        if (activeCat !== '全部' && sub.category !== activeCat) return;
+        const matchedCharts = sub.charts.filter(c => matchesQuery(sub, c, q));
+        if (!matchedCharts.length) return;
+        visibleSubjects += 1;
+        visibleCharts += matchedCharts.length;
+        if (!byCat[sub.category]) byCat[sub.category] = [];
+        byCat[sub.category].push({ ...sub, charts: matchedCharts });
+      });
+
+      filterCount.textContent = q || activeCat !== '全部' ? `匹配 ${visibleSubjects} 标的 · ${visibleCharts} 图` : '';
+      navList.innerHTML = '';
+      if (!visibleSubjects) {
+        navList.innerHTML = '<div class="empty-msg">没有匹配的图表，请更换关键词</div>';
+        return;
+      }
+
+      CAT_ORDER.filter(c => c !== '全部' && byCat[c]).forEach(cat => {
+        const sec = document.createElement('div');
+        sec.className = 'cat-section';
+        if (activeCat === '全部') {
+          const lbl = document.createElement('div');
+          lbl.className = 'cat-label';
+          lbl.textContent = cat;
+          sec.appendChild(lbl);
+        }
+
+        byCat[cat].forEach(sub => {
+          const isOpen = Boolean(q) || openSubjects.has(sub.id);
+          const hasActive = sub.charts.some(c => c.path === activePath);
+          const card = document.createElement('div');
+          card.className = 'subject-card' + (isOpen ? ' open' : '') + (hasActive ? ' has-active' : '');
+
+          const head = document.createElement('button');
+          head.className = 'subject-header';
+          head.innerHTML = `
+            <span class="subject-title">${esc(sub.name)}${sub.code ? `<span class="subject-code">(${esc(sub.code)})</span>` : ''}</span>
+            <span class="subject-meta"><span class="count-pill">${sub.charts.length}</span><span class="chev">▶</span></span>
+          `;
+          head.onclick = () => {
+            if (openSubjects.has(sub.id)) openSubjects.delete(sub.id);
+            else openSubjects.add(sub.id);
+            renderList();
+          };
+          card.appendChild(head);
+
+          const body = document.createElement('div');
+          body.className = 'subject-body';
+          const grouped = {};
+          sub.charts.forEach(c => {
+            const g = c.group || '其他';
+            if (!grouped[g]) grouped[g] = [];
+            grouped[g].push(c);
+          });
+
+          const orderedGroups = [...GROUP_ORDER.filter(g => grouped[g]), ...Object.keys(grouped).filter(g => !GROUP_ORDER.includes(g))];
+          orderedGroups.forEach(g => {
+            if (orderedGroups.length > 1) {
+              const gt = document.createElement('div');
+              gt.className = 'group-title';
+              gt.textContent = g;
+              body.appendChild(gt);
+            }
+            grouped[g].forEach(c => {
+              const btn = document.createElement('button');
+              btn.className = 'chart-btn' + (c.path === activePath ? ' active' : '');
+              btn.title = `${c.label}${c.date ? ' (' + c.date + ')' : ''}`;
+              const badgeCls = c.badge === '全收益' || c.badge === '含分红' ? 'badge-tr'
+                : (c.badge === '仅价格' || c.badge === '单位净值' ? 'badge-pr' : 'badge-val');
+              btn.innerHTML = `<span>${esc(c.label)}</span>${c.badge ? `<span class="badge ${badgeCls}">${esc(c.badge)}</span>` : ''}`;
+              btn.onclick = () => selectChart(c.path);
+              body.appendChild(btn);
+            });
+          });
+          card.appendChild(body);
+          sec.appendChild(card);
+        });
+        navList.appendChild(sec);
+      });
+    }
+
+    searchInput.addEventListener('input', () => {
+      query = searchInput.value;
+      clearSearch.style.display = query ? 'block' : 'none';
+      renderList();
+    });
+    clearSearch.addEventListener('click', () => {
+      query = '';
+      searchInput.value = '';
+      clearSearch.style.display = 'none';
+      renderList();
+      searchInput.focus();
+    });
+    document.getElementById('toggleSide').addEventListener('click', () => sidebar.classList.toggle('collapsed'));
+    document.getElementById('expandAllBtn').addEventListener('click', () => {
+      CATALOG.forEach(s => openSubjects.add(s.id));
+      renderList();
+    });
+    document.getElementById('collapseAllBtn').addEventListener('click', () => {
+      openSubjects.clear();
+      renderList();
+    });
+
+    (function init() {
+      const totalCharts = CATALOG.reduce((n, s) => n + s.charts.length, 0);
+      statsLabel.textContent = `${CATALOG.length} 标的 · ${totalCharts} 图`;
+      renderCats();
+      let initial = '';
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved && allCharts().some(x => x.chart.path === saved)) initial = saved;
+      } catch (_) {}
+      if (!initial && CATALOG.length && CATALOG[0].charts.length) {
+        initial = CATALOG[0].charts[0].path;
+      }
+      if (initial) selectChart(initial);
+      else renderList();
+    })();
+  </script>
+</body>
+</html>
